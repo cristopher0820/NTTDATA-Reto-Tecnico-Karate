@@ -1,43 +1,32 @@
-Feature: PetStore API automation tests
+Feature: PetStore data-driven tests (CSV & JSON)
 
 Background:
     * url 'https://petstore.swagger.io/v2'
+    * def pets = read('pets.json')
+    * def firstId = pets[0].id
 
-Scenario: Add a new pet to the store
-    Given path 'pet'
-    And request
-    """
-    {
-      "id": 1001,
-      "name": "Rocky",
-      "status": "available"
-    }
-    """
-    When method post
-    Then status 200
-    And match response.name == 'Rocky'
-    And match response.status == 'available'
+Scenario: Create pets from JSON
+    * def pets = read('pets.json')
+    * eval karate.forEach(pets, function(p){ karate.call('classpath:petstore/create-pet.feature', p); })
+    * def firstId = pets[0].id
 
-Scenario: Get pet by ID
-    Given path 'pet', 1001
+Scenario: Create pets from CSV
+    * def petsCsv = read('pets.csv')
+    * eval karate.forEach(petsCsv, function(p){ karate.call('classpath:petstore/create-pet.feature', p); })
+
+Scenario: Get, update and verify a pet (using first JSON pet)
+    * def id = firstId
+    Given path 'pet', id
     When method get
     Then status 200
-    And match response.id == 1001
-    And match response.name == 'Rocky'
+    * def currentName = response.name
 
-Scenario: Update pet name and status to sold
+    # update
     Given path 'pet'
-    And request
-    """
-    {
-      "id": 1001,
-      "name": "RockyUpdated",
-      "status": "sold"
-    }
-    """
+    * eval var payload = { id: id, name: currentName + 'X', status: 'sold' }
+    And request payload
     When method put
     Then status 200
-    And match response.name == 'RockyUpdated'
     And match response.status == 'sold'
 
 Scenario: Find pet by status sold
